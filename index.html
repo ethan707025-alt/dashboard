@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ICU UE 預警閉環系統｜Wokwi 即時 Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#06121a;--panel:#0b1e29;--panel2:#0f2836;--line:#1d4256;--text:#d9eef5;--dim:#7fa3b3;--ok:#2ee59d;--t1:#ffd23f;--t2:#ff8a3d;--t3:#ff4757;--care:#4da3ff;--tech:#b57cff;--mono:'IBM Plex Mono',Consolas,monospace}
+html,body{margin:0;height:100%;background:#020a0f;overflow:hidden}
+body{font-family:'Noto Sans TC','Microsoft JhengHei','PingFang TC',sans-serif;color:var(--text)}
+#stage{position:absolute;left:0;top:0;width:1600px;height:900px;transform-origin:0 0;background:radial-gradient(ellipse at 18% 0%,#0d2c3b 0%,var(--bg) 58%);overflow:hidden}
+#stage::before{content:"";position:absolute;left:0;top:0;right:0;bottom:0;background-image:linear-gradient(rgba(46,229,157,.035) 1px,transparent 1px),linear-gradient(90deg,rgba(46,229,157,.035) 1px,transparent 1px);background-size:32px 32px;pointer-events:none}
+.panel{position:absolute;background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+.ptitle{position:absolute;left:14px;top:8px;font-size:13px;letter-spacing:.06em;color:var(--dim);font-weight:700}
+.ptitle b{color:var(--text)}
+button{font-family:inherit;background:#123342;color:var(--text);border:1px solid #2a5a70;border-radius:8px;padding:6px 10px;font-size:13px;cursor:pointer;transition:background .15s,transform .1s}
+button:hover{background:#1b4a5f}
+button:active{transform:scale(.96)}
+button:disabled{opacity:.4;cursor:not-allowed}
+.b-ok{background:#0f4a33;border-color:#2ee59d}
+.b-care{background:#12345e;border-color:var(--care)}
+.b-danger{background:#5a1620;border-color:var(--t3)}
+.b-warn{background:#4d3a0c;border-color:var(--t1)}
+.b-tech{background:#3a1f5c;border-color:var(--tech)}
+/* header */
+#hdr{position:absolute;left:16px;top:10px;width:1568px;height:46px}
+#hdr h1{position:absolute;left:0;top:0;margin:0;font-size:22px;font-weight:900;letter-spacing:.02em}
+#hdr h1 span{color:var(--ok)}
+#hdr .sub{position:absolute;left:0;top:28px;font-size:12px;color:var(--dim)}
+#badges{position:absolute;right:0;top:4px;display:flex;gap:8px;align-items:center}
+.badge{font-size:12px;padding:4px 9px;border-radius:20px;border:1px solid var(--line);color:var(--dim);background:#0a1a23}
+.badge.demo{color:#06121a;background:var(--ok);border-color:var(--ok);font-weight:700}
+#clock{font-family:var(--mono);font-size:15px;color:var(--ok);min-width:84px;text-align:right}
+/* architecture */
+#arch{left:16px;top:64px;width:1568px;height:120px}
+.anode{position:absolute;top:30px;width:240px;height:78px;margin-left:-120px;border:1px solid #2a5a70;border-radius:10px;background:#0a1a23;text-align:center;transition:box-shadow .2s,border-color .2s}
+.anode.hit{border-color:var(--ok);box-shadow:0 0 18px rgba(46,229,157,.55)}
+.anode .t{font-size:14px;font-weight:700;margin-top:8px}
+.anode .d{font-size:11px;color:var(--dim);margin-top:3px;line-height:1.45}
+.aline{position:absolute;top:68px;height:2px;background:repeating-linear-gradient(90deg,#2a5a70 0 8px,transparent 8px 14px)}
+.pkt{position:absolute;left:0;top:0;width:12px;height:12px;margin:-6px 0 0 -6px;border-radius:50%;pointer-events:none;z-index:5}
+.pkt i{position:absolute;left:14px;top:-7px;white-space:nowrap;font-style:normal;font-family:var(--mono);font-size:10px;padding:1px 5px;border-radius:4px;background:rgba(0,0,0,.65)}
+/* bed */
+#bedPanel{left:16px;top:196px;width:520px;height:540px}
+#bedSvg{position:absolute;left:0;top:28px}
+#node{position:absolute;left:408px;top:96px;width:100px;height:232px;border:1px solid #2a5a70;border-radius:10px;background:#081820;text-align:center}
+#node .nt{font-size:11px;color:var(--dim);margin-top:8px;line-height:1.4}
+#led{width:44px;height:44px;border-radius:50%;margin:10px auto 8px;background:#1a2a30;box-shadow:0 0 0 3px #0c1a20}
+#node button{width:82px;margin:4px 0;padding:6px 0}
+#careBanner{position:absolute;left:30px;top:40px;padding:4px 12px;border-radius:20px;background:var(--care);color:#04121f;font-weight:700;font-size:13px;display:none}
+#ettTag{position:absolute;left:120px;top:44px;padding:3px 10px;border-radius:6px;background:var(--t3);color:#fff;font-weight:700;font-size:12px;display:none}
+#edgeTag{position:absolute;left:160px;top:318px;font-size:12px;color:var(--t1);font-family:var(--mono);opacity:0;transition:opacity .3s}
+#vent{position:absolute;left:12px;top:372px;width:494px;height:156px;border:1px solid #1d4256;border-radius:10px;background:#020c10}
+#ventCv{position:absolute;left:8px;top:22px}
+#ventLbl{position:absolute;left:10px;top:4px;font-size:11px;color:var(--dim)}
+#ventNums{position:absolute;left:350px;top:8px;width:136px}
+.vn{font-family:var(--mono);margin-bottom:6px}
+.vn small{display:block;font-size:10px;color:var(--dim);font-family:'Noto Sans TC',sans-serif}
+.vn b{font-size:26px}
+#ventAlarm{font-size:12px;font-weight:700;padding:3px 6px;border-radius:5px;text-align:center}
+/* station */
+#station{left:548px;top:196px;width:560px;height:330px}
+#bedCard{position:absolute;left:12px;top:34px;width:534px;height:284px;border-radius:10px;background:#081820;border-left:10px solid var(--ok);box-sizing:border-box;padding:10px 14px;transition:border-color .3s}
+#bedCard.t3{animation:flash .5s infinite alternate}
+@keyframes flash{from{background:#081820}to{background:#3d0b12}}
+.row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.pill{font-size:12px;padding:3px 8px;border-radius:6px;background:#15313f}
+.tierPill{font-weight:900;font-size:14px;padding:4px 12px;border-radius:6px;color:#04121f}
+#reason{font-size:19px;font-weight:900;margin:8px 0 4px;min-height:26px}
+#toList{font-size:13px;color:var(--dim);min-height:18px}
+#checklist{margin:6px 0;padding:0;list-style:none;font-size:13px;height:112px;overflow:hidden}
+#checklist li{margin:3px 0;cursor:pointer}
+#checklist li::before{content:"□ ";color:var(--dim)}
+#checklist li.done{color:var(--dim);text-decoration:line-through}
+#checklist li.done::before{content:"■ ";color:var(--ok)}
+#sensRow .pill{font-family:var(--mono);font-size:11px}
+#wait{font-family:var(--mono);font-size:13px;color:var(--t1)}
+#stBtns{position:absolute;right:14px;top:10px}
+/* kpi */
+#kpi{left:548px;top:536px;width:560px;height:84px}
+.kpis{position:absolute;left:12px;top:30px;display:flex;gap:8px}
+.k{width:82px;height:46px;border-radius:8px;background:#081820;text-align:center}
+.k b{display:block;font-family:var(--mono);font-size:20px;margin-top:3px}
+.k small{font-size:10px;color:var(--dim)}
+/* mqtt monitor */
+#mon{left:548px;top:630px;width:560px;height:106px}
+#monList{position:absolute;left:12px;top:28px;width:536px;height:72px;overflow:hidden;font-family:var(--mono);font-size:11px;line-height:1.5}
+#monList div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.up{color:#7fe7ff}.dn{color:#ffb86b}.note{color:var(--t1)}
+/* phones */
+#phones{left:1120px;top:196px;width:464px;height:300px}
+.phone{position:absolute;width:142px;height:126px;border-radius:14px;background:#050f14;border:2px solid #1d4256;box-sizing:border-box;padding:6px 8px;overflow:hidden}
+.phone .pn{font-size:12px;font-weight:700}
+.phone .ps{font-size:10px;color:var(--dim)}
+.phone .pc{position:absolute;right:7px;top:6px;font-family:var(--mono);font-size:11px;color:var(--dim)}
+.phone .msg{margin-top:6px;font-size:11px;line-height:1.35;border-radius:6px;padding:5px 6px;background:#0d222c;height:58px;overflow:hidden}
+.phone .msg.idle{color:#4f7080;background:transparent;text-align:center;padding-top:20px}
+.phone .msg.res{opacity:.45}
+.phone.ring{animation:ring .12s 8}
+@keyframes ring{0%{transform:translateX(-2px)}50%{transform:translateX(2px)}100%{transform:translateX(0)}}
+.tag{display:inline-block;font-size:10px;font-weight:900;padding:0 5px;border-radius:4px;color:#04121f;margin-right:4px}
+/* log */
+#logP{left:1120px;top:506px;width:464px;height:230px}
+#logList{position:absolute;left:12px;top:30px;width:440px;height:190px;overflow-y:auto;font-family:var(--mono);font-size:11px;line-height:1.5}
+#logList div{border-bottom:1px solid #0f2836;padding:1px 0}
+.l-ALERT_T1{color:var(--t1)}.l-ALERT_T2{color:var(--t2)}.l-ALERT_T3{color:var(--t3);font-weight:700}.l-ACK{color:var(--ok)}.l-ESCALATE{color:#ff6bb5}.l-OFFLINE{color:var(--tech)}.l-SUPPRESSED{color:#6f8f9c}.l-CARE_ON,.l-CARE_OFF,.l-CARE_END{color:var(--care)}
+#exportBtn{position:absolute;right:12px;top:4px;padding:3px 8px;font-size:11px}
+/* controls */
+#ctrl{left:16px;top:746px;width:1568px;height:86px}
+.grp{position:absolute;top:8px;height:70px;border-right:1px solid #1d4256}
+.grp .gl{font-size:11px;color:var(--dim);margin-bottom:6px;font-weight:700}
+.grp button{margin:0 4px 4px 0}
+/* narration */
+#narr{left:16px;top:840px;width:1568px;height:50px;border-color:#2ee59d55}
+#stepNo{position:absolute;left:14px;top:13px;font-family:var(--mono);font-size:13px;color:#04121f;background:var(--ok);padding:2px 10px;border-radius:12px;font-weight:600}
+#stepTitle{position:absolute;left:104px;top:6px;font-size:15px;font-weight:900;color:var(--ok)}
+#stepText{position:absolute;left:104px;top:26px;width:1240px;font-size:13px;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nextBtn{position:absolute;right:12px;top:9px;padding:6px 16px;font-size:14px;font-weight:700}
+
+#ctrl{display:grid;grid-template-columns:repeat(3,1fr);align-items:center;padding:9px 20px;gap:25px}.live-input{display:grid;gap:5px;font-size:13px;color:var(--dim)}.live-input b{font-size:14px;color:#dcf4ff}#linkStatus{background:#173344;border:1px solid #376075}#linkStatus[data-live=true]{color:#5effc3}#linkStatus[data-live=false]{color:#ffd23f}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="hdr">
+    <h1>ICU Unplanned Extubation <span>預警閉環系統</span>｜Wokwi 即時 Dashboard</h1>
+    <div class="sub">Wokwi ESP32 → MQTT（EMQX）→ 護理站與虛擬公務機 ｜ 單腕 IMU、ETT／床墊壓力代理、獨立 Vent 代理</div>
+    <div id="badges">
+      <span class="badge demo" id="linkStatus" role="status">Broker 連線中</span>
+      <span class="badge">教學用 PoC，非醫療器材</span>
+      <span class="badge">Vent 訊號為模擬資料</span>
+      <button id="soundBtn" title="Tier 2 與 Tier 3 聲響">音效：關</button>
+      <button id="fsBtn">全螢幕</button>
+      
+      <span id="clock">--:--:--</span>
+    </div>
+  </div>
+
+  <div class="panel" id="arch">
+    <div class="ptitle"><b>資料流</b>　MQTT topic：icu/ICU01/bed/B01/ue-a4d83c/…　（感測與警示上行、ACK／CARE 下行）</div>
+    <div class="aline" style="left:258px;width:212px"></div>
+    <div class="aline" style="left:618px;width:172px"></div>
+    <div class="aline" style="left:938px;width:172px"></div>
+    <div class="aline" style="left:1258px;width:172px"></div>
+    <div class="anode" id="n-sense" style="left:138px"><div class="t">Sensing 感測端</div><div class="d">腕帶 MPU6050（左腕）<br>ETT holder FSR、床墊 FSR、Vent</div></div>
+    <div class="anode" id="n-edge" style="left:498px"><div class="t">Edge｜ESP32</div><div class="d">I²C／ADC、姿態與 Tier 1／2／3<br>Wi-Fi、LWT、燈號與 ACK 鍵</div></div>
+    <div class="anode" id="n-broker" style="left:818px"><div class="t">MQTT Broker</div><div class="d">EMQX Public Broker<br>QoS 0 遙測／QoS 1 事件與指令</div></div>
+    <div class="anode" id="n-engine" style="left:1138px"><div class="t">即時事件與床位狀態</div><div class="d">WebSocket、LWT、Care mode<br>升級、ACK 與 response time</div></div>
+    <div class="anode" id="n-out" style="left:1428px"><div class="t">Action 臨床端</div><div class="d">Nursing station dashboard<br>公務機推播、事件時序</div></div>
+  </div>
+
+  <div class="panel" id="bedPanel">
+    <div class="ptitle"><b>ICU01 ／ B01</b>　床邊情境（on ventilator）</div>
+    <svg id="bedSvg" width="520" height="340" viewBox="0 0 520 340">
+      <defs>
+        <radialGradient id="padG" cx="50%" cy="50%" r="60%"><stop offset="0%" stop-color="#2ee59d" stop-opacity=".45"/><stop offset="100%" stop-color="#2ee59d" stop-opacity="0"/></radialGradient>
+        <filter id="glow"><feGaussianBlur stdDeviation="3" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+      </defs>
+      <rect x="30" y="60" width="360" height="240" rx="18" fill="#10303d" stroke="#2a5a70" stroke-width="2"/>
+      <rect x="40" y="70" width="340" height="220" rx="12" fill="#163d4c"/>
+      <rect x="34" y="56" width="352" height="8" rx="4" fill="#2a5a70"/>
+      <rect x="34" y="296" width="352" height="8" rx="4" fill="#2a5a70"/>
+      <rect id="pad" x="118" y="118" width="165" height="124" rx="12" fill="url(#padG)" stroke="#2ee59d" stroke-opacity=".35" stroke-dasharray="4 4"/>
+      <text x="200" y="112" fill="#7fa3b3" font-size="10" text-anchor="middle">床墊 FSR 壓力墊</text>
+      <rect x="44" y="128" width="70" height="104" rx="22" fill="#d8e6ea" opacity=".85"/>
+      <g id="patient">
+        <rect x="268" y="146" width="112" height="30" rx="15" fill="#5d8fa3"/>
+        <rect x="268" y="184" width="112" height="30" rx="15" fill="#5d8fa3"/>
+        <rect x="122" y="138" width="152" height="84" rx="32" fill="#6fa3b8"/>
+        <circle cx="80" cy="180" r="30" fill="#e8c4a8"/>
+        <path d="M58 164 Q80 140 102 164" fill="#4a3426" opacity=".8"/>
+        <polyline id="armL" fill="none" stroke="#e8c4a8" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" points=""/>
+        <polyline id="armR" fill="none" stroke="#e8c4a8" stroke-width="15" stroke-linecap="round" stroke-linejoin="round" points=""/>
+        <circle id="bandL" r="9" fill="#2ee59d" filter="url(#glow)"/>
+        <circle id="bandR" r="9" fill="#2ee59d" filter="url(#glow)"/>
+        <circle id="ringL" r="15" fill="none" stroke="#ffd23f" stroke-width="3" stroke-dasharray="94.2" stroke-dashoffset="94.2" opacity="0"/>
+      </g>
+      <g id="tube">
+        <path d="M104 180 C 134 118, 70 52, 8 26" fill="none" stroke="#bfe9ff" stroke-width="7" stroke-linecap="round" opacity=".9"/>
+        <path d="M104 180 C 134 118, 70 52, 8 26" fill="none" stroke="#5fb8e0" stroke-width="2" stroke-dasharray="6 6"/>
+      </g>
+      <rect id="holder" x="96" y="171" width="16" height="18" rx="3" fill="#2ee59d" stroke="#04121f" stroke-width="1.5"/>
+      <text x="12" y="18" fill="#7fa3b3" font-size="11">→ Ventilator</text>
+      <text x="128" y="196" fill="#cfe9f2" font-size="9">ETT holder FSR</text>
+    </svg>
+    <div id="careBanner">CARE MODE　剩 60 秒</div>
+    <div id="ettTag">ETT 脫出</div>
+    <div id="edgeTag"></div>
+    <div id="node">
+      <div class="nt">Bedside node<br>ESP32</div>
+      <div id="led"></div>
+      <div class="nt" id="ledTxt" style="margin:0 0 6px">監測中</div>
+      <div class="nt">ACK／CARE<br>可在 Wokwi 操作</div>
+    </div>
+    <div id="vent">
+      <div id="ventLbl">Ventilator（模擬訊號）　Paw／EtCO₂ 示意波形</div>
+      <canvas id="ventCv" width="336" height="126"></canvas>
+      <div id="ventNums">
+        <div class="vn"><small>Vte（mL）</small><b id="vVte" style="color:#2ee59d">--</b></div>
+        <div class="vn"><small>EtCO2（mmHg）</small><b id="vEt" style="color:#ffd23f">--</b></div>
+        <div id="ventAlarm" style="background:#0f4a33">NORMAL</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="panel" id="station">
+    <div class="ptitle"><b>虛擬 Nursing station</b>　床位卡</div>
+    <div id="bedCard">
+      <div class="row"><b style="font-size:16px">ICU01 ／ B01</b><span class="tierPill" id="tierPill" style="background:var(--ok)">監測中</span><span id="wait"></span></div>
+      <div id="stBtns"><button class="b-ok" id="stAck">ACK（已到床邊）</button> <button class="b-care" id="stCare">Care mode</button></div>
+      <div id="reason">—</div>
+      <div id="toList">通知對象：—</div>
+      <ul id="checklist"></ul>
+      <div class="row" id="sensRow"></div>
+    </div>
+  </div>
+
+  <div class="panel" id="kpi">
+    <div class="ptitle"><b>KPI</b>　本次 Demo 即時統計（Alert fatigue 指標）</div>
+    <div class="kpis">
+      <div class="k"><b id="k1" style="color:var(--t1)">0</b><small>Tier 1</small></div>
+      <div class="k"><b id="k2" style="color:var(--t2)">0</b><small>Tier 2</small></div>
+      <div class="k"><b id="k3" style="color:var(--t3)">0</b><small>Tier 3</small></div>
+      <div class="k"><b id="kE" style="color:#7fe7ff">0</b><small>Edge 過濾</small></div>
+      <div class="k"><b id="kS" style="color:#9fb8c2">0</b><small>Care 抑制</small></div>
+      <div class="k"><b id="kX" style="color:#ff6bb5">0</b><small>升級通知</small></div>
+    </div>
+    <div style="position:absolute;left:520px;top:30px;width:0"></div>
+  </div>
+
+  <div class="panel" id="mon">
+    <div class="ptitle"><b>MQTT 監看</b>　↑ publish　↓ subscribe／下行　Avg response time：<b id="kR" style="color:var(--ok)">--</b></div>
+    <div id="monList"></div>
+  </div>
+
+  <div class="panel" id="phones">
+    <div class="ptitle"><b>公務機推播</b>　分級推送給對的人（右上為累計通知數）</div>
+  </div>
+
+  <div class="panel" id="logP">
+    <div class="ptitle"><b>事件時序</b>（供 RCA）</div>
+    <button id="exportBtn">匯出 CSV</button>
+    <div id="logList"></div>
+  </div>
+
+  <div class="panel" id="ctrl" aria-label="Wokwi 感測輸入"><div class="live-input"><b>腕帶姿態與躁動</b><span>在 Wokwi 調 MPU6050 的 X/Z 加速度與 Y 角速度。單腕姿態無法量出手到臉的距離。</span></div><div class="live-input"><b>ETT、床墊及 Vent</b><span>分別移動三支滑桿。低 ETT 與低 Vent 在 15 秒內重疊才觸發 Tier 3。</span></div><div class="live-input"><b>雙向控制</b><span>護理站和 Wokwi 均可 ACK／CARE。Dashboard 以 ESP32 回報為準。</span></div></div>
+  <div class="panel" id="narr">
+    <span id="stepNo">導覽</span>
+    <div id="stepTitle">準備開始</div>
+    <div id="stepText">啟動 Wokwi 並操作虛擬感測器。右側可查看展示步驟。</div>
+    <button id="nextBtn" class="b-ok">開始導覽 ▶</button>
+  </div>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const BASE = 'icu/ICU01/bed/B01/ue-a4d83c/';
+const TIERNAME = {0:'監測中',1:'Tier 1 高風險動作',2:'Tier 2 反覆躁動',3:'Tier 3 疑似 UE'};
+function fit() {
+  const s = Math.min(innerWidth / 1600, innerHeight / 900);
+  const st = $('stage');
+  st.style.transform = 'scale(' + s + ')';
+  st.style.left = ((innerWidth - 1600 * s) / 2) + 'px';
+  st.style.top = ((innerHeight - 900 * s) / 2) + 'px';
+}
+addEventListener('resize', fit); fit();
+
+/* ---------- 3. 資料流封包動畫 ---------- */
+const NX = { sense: 154, edge: 514, broker: 834, engine: 1154, out: 1444 };
+const LANE = { up: 112, down: 134 };
+function flashNode(k) { const n = $('n-' + k); if (!n) return; n.classList.add('hit'); setTimeout(() => n.classList.remove('hit'), 260); }
+function hop(a, b, o) {
+  return new Promise(res => {
+    const el = document.createElement('div');
+    el.className = 'pkt';
+    el.style.background = o.color; el.style.boxShadow = '0 0 10px ' + o.color;
+    if (o.faint) { el.style.width = el.style.height = '8px'; el.style.opacity = '.55'; }
+    if (o.label && !o.faint) { const i = document.createElement('i'); i.textContent = o.label; i.style.color = o.color; el.appendChild(i); }
+    $('stage').appendChild(el);
+    const y = LANE[o.lane || 'up'];
+    const an = el.animate([{ transform: 'translate(' + NX[a] + 'px,' + y + 'px)' }, { transform: 'translate(' + NX[b] + 'px,' + y + 'px)' }],
+      { duration: o.dur || 420, easing: 'ease-in-out' });
+    an.onfinish = () => { el.remove(); flashNode(b); res(); };
+  });
+}
+async function route(keys, o) { flashNode(keys[0]); for (let i = 0; i < keys.length - 1; i++) await hop(keys[i], keys[i + 1], o); }
+
+/* ---------- 4. MQTT 監看 ---------- */
+let monLines = [];
+function hhmmss() { return new Date().toLocaleTimeString('zh-TW', { hour12: false, timeZone:'Asia/Taipei' }); }
+function monitor(dir, topic, payload, qos) {
+  const cls = dir === 'up' ? 'up' : (dir === 'dn' ? 'dn' : 'note');
+  const arrow = dir === 'up' ? '↑' : (dir === 'dn' ? '↓' : '◆');
+  let p = typeof payload === 'string' ? payload : JSON.stringify(payload);
+  if (p.length > 90) p = p.slice(0, 90) + '…';
+  const txt = dir === 'note' ? topic : (hhmmss() + ' ' + arrow + ' Q' + qos + ' ' + topic.replace(BASE, '…/') + '  ' + p);
+  monLines.unshift('<div class="' + cls + '">' + esc(dir === 'note' ? hhmmss() + ' ◆ ' + txt : txt) + '</div>');
+  monLines = monLines.slice(0, 5);
+  $('monList').innerHTML = monLines.join('');
+}
+function esc(s) { return String(s === null || s === undefined ? '-' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
+
+
+function tierColor(t) { return t === 3 ? '#ff4757' : t === 2 ? '#ff8a3d' : t === 1 ? '#ffd23f' : t === 'TECH' ? '#b57cff' : '#2ee59d'; }
+function cmdColor(c) { return c === 'T3' ? '#ff4757' : c === 'T2' ? '#ff8a3d' : c === 'T1' ? '#ffd23f' : c === 'OFF' ? '#526779' : c === 'CARE' ? '#4da3ff' : '#2ee59d'; }
+
+/* ---------- 5. 床邊燈號 ---------- */
+let cmdState = 'T0', ledTimer = null;
+const LEDTXT = { T0: '監測中', T1: 'Tier 1 黃燈', T2: 'Tier 2 橘燈', T3: 'Tier 3 紅燈', CARE: 'Care mode', OFF: '與系統斷線' };
+function setCmd(c) {
+  cmdState = c;
+  $('ledTxt').textContent = LEDTXT[c] || c;
+  clearInterval(ledTimer);
+  const led = $('led'), col = cmdColor(c);
+  let on = true;
+  const paint = () => { led.style.background = on ? col : '#1a2a30'; led.style.boxShadow = on ? '0 0 24px ' + col + ',0 0 0 3px #0c1a20' : '0 0 0 3px #0c1a20'; };
+  paint();
+  if (c === 'T1' || c === 'T2' || c === 'T3') ledTimer = setInterval(() => { on = !on; paint(); }, c === 'T3' ? 150 : 500);
+  if (c === 'T3') beep(3); else if (c === 'T2') beep(1);
+}
+
+/* ---------- 6. 音效（預設關閉） ---------- */
+let soundOn = false, actx = null;
+function beep(n) {
+  if (!soundOn) return;
+  try {
+    actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+    for (let i = 0; i < n; i++) {
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.frequency.value = n > 1 ? 960 : 660; g.gain.value = 0.08;
+      o.connect(g); g.connect(actx.destination);
+      const t0 = actx.currentTime + i * 0.22;
+      o.start(t0); o.stop(t0 + 0.14);
+    }
+  } catch (e) { /* 瀏覽器不支援時略過 */ }
+}
+
+/* ---------- 7. 公務機 ---------- */
+const ROLES = [
+  { id: 'Primary nurse', n: 'Primary nurse', s: '本床護理師' },
+  { id: 'Buddy nurse', n: 'Buddy nurse', s: '同區支援護理師' },
+  { id: 'ICU Duty resident', n: 'Duty resident', s: 'ICU 值班住院醫師' },
+  { id: 'RT', n: 'RT', s: '呼吸治療師' },
+  { id: 'ICU VS', n: 'VS', s: 'ICU 主治醫師' },
+  { id: 'Leader nurse', n: 'Leader nurse', s: '護理組長' }
+];
+const phoneEl = {}, phoneCnt = {};
+ROLES.forEach((r, i) => {
+  const d = document.createElement('div');
+  d.className = 'phone';
+  d.style.left = (12 + (i % 3) * 150) + 'px';
+  d.style.top = (32 + Math.floor(i / 3) * 134) + 'px';
+  d.innerHTML = '<div class="pn">' + r.n + '</div><div class="ps">' + r.s + '</div><div class="pc">0</div><div class="msg idle">待命中</div>';
+  $('phones').appendChild(d);
+  phoneEl[r.id] = d; phoneCnt[r.id] = 0;
+});
+function deliverAlert(a) {
+  (a.to || []).forEach(role => {
+    const d = phoneEl[role]; if (!d) return;
+    phoneCnt[role]++;
+    d.querySelector('.pc').textContent = phoneCnt[role];
+    const tag = a.tier === 'TECH' ? 'TECH' : 'Tier ' + a.tier;
+    const m = d.querySelector('.msg');
+    m.className = 'msg';
+    m.dataset.tier = a.tier;
+    m.innerHTML = '<span class="tag" style="background:' + tierColor(a.tier) + '">' + tag + '</span>' + (a.escalated ? '<span class="tag" style="background:#ff6bb5">升級</span>' : '') +
+      '<span style="color:#7fa3b3">' + hhmmss() + '</span><br>' + esc(a.reason);
+    d.style.borderColor = tierColor(a.tier);
+    d.classList.remove('ring'); void d.offsetWidth; d.classList.add('ring');
+  });
+}
+function resolvePhones(onlyTech) {
+  ROLES.forEach(r => {
+    const d = phoneEl[r.id], m = d.querySelector('.msg');
+    if (m.classList.contains('idle') || m.classList.contains('res')) return;
+    if (onlyTech && m.dataset.tier !== 'TECH') return;
+    if (!onlyTech && m.dataset.tier === 'TECH') return;
+    m.classList.add('res');
+    m.innerHTML = '<span class="tag" style="background:#2ee59d">已處理</span>' + m.innerHTML.replace(/^<span class="tag"[^<]*<\/span>/, '');
+    d.style.borderColor = '#1d4256';
+  });
+}
+
+
+const SH = { L: [135, 145], R: [135, 215] };
+const POSE = {
+  rest: { L: { e: [200, 128], h: [262, 130] }, R: { e: [200, 232], h: [262, 230] } },
+  face: { L: { e: [170, 98], h: [110, 166] }, R: { e: [170, 262], h: [110, 194] } }
+};
+const cur = JSON.parse(JSON.stringify(POSE.rest));
+const tgt = { L: POSE.rest.L, R: POSE.rest.R };
+let agitating = false, tubeShake = false, extubated = false;
+const offline = { L: false, R: false };
+function setPose(side, name) { tgt[side] = POSE[name][side]; }
+function lerp(a, b, k) { return a + (b - a) * k; }
+function drawPatient(ts) {
+  ['L', 'R'].forEach(s => {
+    const c = cur[s], t = tgt[s];
+    ['e', 'h'].forEach(p => { c[p][0] = lerp(c[p][0], t[p][0], 0.12); c[p][1] = lerp(c[p][1], t[p][1], 0.12); });
+    let jx = 0, jy = 0;
+    if (agitating) { jx = Math.sin(ts / 45 + (s === 'L' ? 0 : 2)) * 16; jy = Math.cos(ts / 60 + (s === 'L' ? 1 : 3)) * 18; }
+    const e = [c.e[0] + jx * 0.5, c.e[1] + jy * 0.5], h = [c.h[0] + jx, c.h[1] + jy];
+    $('arm' + s).setAttribute('points', SH[s][0] + ',' + SH[s][1] + ' ' + e[0] + ',' + e[1] + ' ' + h[0] + ',' + h[1]);
+    const bx = lerp(e[0], h[0], 0.8), by = lerp(e[1], h[1], 0.8);
+    const band = $('band' + s);
+    band.setAttribute('cx', bx); band.setAttribute('cy', by);
+    band.setAttribute('fill', offline[s] ? '#3b4a50' : '#2ee59d');
+    if (s === 'L') { $('ringL').setAttribute('cx', bx); $('ringL').setAttribute('cy', by); }
+  });
+  const tube = $('tube');
+  let tx = extubated ? 34 : 0, ty = extubated ? -52 : 0;
+  if (tubeShake) { tx += Math.sin(ts / 30) * 4; ty += Math.cos(ts / 25) * 3; }
+  tube.setAttribute('transform', 'translate(' + tx + ',' + ty + ')');
+}
+function setHolder(st) { $('holder').setAttribute('fill', st === 'pull' ? '#ffd23f' : st === 'displaced' ? '#ff4757' : '#2ee59d'); $('ettTag').style.display = st === 'displaced' ? 'block' : 'none'; }
+function edgeNote(t) { const e = $('edgeTag'); e.textContent = t; e.style.opacity = 1; clearTimeout(e._t); e._t = setTimeout(() => { e.style.opacity = 0; }, 2600); }
+/* ---------- 10. Ventilator 波形 ---------- */
+let ventDrop = false;
+const cv = $('ventCv'), g = cv.getContext('2d');
+const W = cv.width, H = cv.height, paw = new Array(W).fill(0), co2 = new Array(W).fill(0);
+let phase = 0, lastTs = 0, acc = 0;
+function ventSample(dt) {
+  phase = (phase + dt / 3200) % 1;
+  let p, c;
+  if (!onlineNow() || !sensor) { p = 0; c = 0; }
+  else if (ventDrop) { p = 1 + Math.random() * 1.5; c = Math.random() * 1.5; }
+  else {
+    p = phase < 0.33 ? 5 + 20 * Math.min(1, phase / 0.08) : 5 + 20 * Math.exp(-(phase - 0.33) * 30);
+    c = phase < 0.36 ? 2 : (phase < 0.42 ? 2 + (phase - 0.36) / 0.06 * 32 : 34 + (phase - 0.42) * 6);
+  }
+  paw.push(p); paw.shift(); co2.push(c); co2.shift();
+}
+function drawVent() {
+  g.fillStyle = '#020c10'; g.fillRect(0, 0, W, H);
+  g.strokeStyle = '#0d2a33'; g.lineWidth = 1;
+  for (let y = 0; y < H; y += 21) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+  const line = (arr, col, top, h, max) => {
+    g.strokeStyle = col; g.lineWidth = 2; g.beginPath();
+    arr.forEach((v, x) => { const y = top + h - (v / max) * h; if (x) g.lineTo(x, y); else g.moveTo(x, y); });
+    g.stroke();
+  };
+  line(paw, ventDrop ? '#ff4757' : '#2ee59d', 4, 58, 30);
+  line(co2, ventDrop ? '#ff4757' : '#ffd23f', 68, 54, 45);
+}
+function loop(ts) {
+  const dt = lastTs ? Math.min(100, ts - lastTs) : 16; lastTs = ts;
+  acc += dt;
+  while (acc > 12) { ventSample(12); acc -= 12; }
+  drawVent(); drawPatient(ts);
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+
+const encoder = new TextEncoder(), decoder = new TextDecoder();
+const word = n => [n >> 8, n & 255];
+function field(value) {
+  const bytes = encoder.encode(value);
+  return [...word(bytes.length), ...bytes];
+}
+function frame(header, body = []) {
+  let length = body.length;
+  const prefix = [header];
+  do {
+    const digit = length % 128;
+    length = Math.floor(length / 128);
+    prefix.push(digit | (length ? 128 : 0));
+  } while (length);
+  return Uint8Array.from([...prefix, ...body]);
+}
+
+// MQTT 3.1.1 over WebSocket for this demo: clean session, one subscription and QoS 0/1.
+class DemoMqtt {
+  constructor(endpoint, base, onStatus, onMessage) {
+    Object.assign(this, {endpoint, base, onStatus, onMessage});
+    this.open();
+  }
+  open() {
+    this.ready = false;
+    this.id = 1;
+    this.buffer = new Uint8Array(0);
+    this.onStatus('connecting');
+    const socket = new WebSocket(this.endpoint, 'mqtt');
+    this.socket = socket;
+    this.lastReceive = Date.now();
+    const timeout = setTimeout(() => { if (!this.ready) socket.close(); }, 8000);
+    socket.binaryType = 'arraybuffer';
+    socket.onopen = () => this.send(0x10, [...field('MQTT'), 4, 2, 0, 15,
+      ...field('uedash-' + Math.random().toString(16).slice(2, 15))]);
+    socket.onmessage = e => {
+      this.lastReceive = Date.now();
+      this.receive(new Uint8Array(e.data));
+    };
+    socket.onclose = () => {
+      clearTimeout(timeout);
+      clearInterval(this.ping);
+      this.ready = false;
+      this.onStatus('closed');
+      setTimeout(() => this.open(), 2500);
+    };
+    socket.onerror = () => socket.close();
+    this.ping = setInterval(() => {
+      if (Date.now() - this.lastReceive > 23000) socket.close();
+      else if (this.ready) this.send(0xc0);
+    }, 6500);
+  }
+  send(header, body) {
+    if (this.socket.readyState !== WebSocket.OPEN) return false;
+    this.socket.send(frame(header, body));
+    return true;
+  }
+  command(payload) {
+    if (!this.ready) return false;
+    this.id = this.id % 65535 + 1;
+    return this.send(0x32, [...field(this.base + 'command'), ...word(this.id), ...encoder.encode(payload)]);
+  }
+  receive(chunk) {
+    const bytes = new Uint8Array(this.buffer.length + chunk.length);
+    bytes.set(this.buffer); bytes.set(chunk, this.buffer.length);
+    let start = 0;
+    while (start + 1 < bytes.length) {
+      let cursor = start + 1, size = 0, factor = 1, digit;
+      do {
+        if (cursor >= bytes.length) { this.buffer = bytes.slice(start); return; }
+        if (factor > 2097152) { this.socket.close(); return; }
+        digit = bytes[cursor++];
+        size += (digit & 127) * factor;
+        factor *= 128;
+      } while (digit & 128);
+      if (size > 16384) { this.socket.close(); return; }
+      if (cursor + size > bytes.length) break;
+      this.packet(bytes[start], bytes.subarray(cursor, cursor + size));
+      start = cursor + size;
+    }
+    this.buffer = bytes.slice(start);
+  }
+  packet(header, body) {
+    const type = header >> 4;
+    if (type === 2) {
+      if (body.length !== 2 || body[1] !== 0) { this.socket.close(); return; }
+      this.send(0x82, [0, 1, ...field(this.base + '+'), 1]);
+    } else if (type === 9 && body[0] === 0 && body[1] === 1) {
+      if (body[2] > 1) { this.socket.close(); return; }
+      this.ready = true;
+      this.onStatus('ready');
+    } else if (type === 3 && body.length >= 2) {
+      const length = body[0] * 256 + body[1], qos = (header >> 1) & 3;
+      const end = 2 + length;
+      if (!length || qos > 1 || end + (qos ? 2 : 0) > body.length) return;
+      if (qos) this.send(0x40, [body[end], body[end + 1]]);
+      this.onMessage(decoder.decode(body.subarray(2, end)), decoder.decode(body.subarray(end + (qos ? 2 : 0))),
+        qos, !!(header & 1));
+    }
+  }
+}
+
+
+const ENDPOINT = 'wss://broker.emqx.io:8084/mqtt';
+const ROUTE = {1:['Primary nurse'], 2:['Primary nurse','ICU Duty resident'], 3:['RT','ICU Duty resident','Primary nurse']};
+const CHECK = {
+  1:['模擬：到床邊確認 ETT 固定狀況','記錄所見，再 ACK'],
+  2:['模擬：Primary nurse 與 Duty resident 到床邊評估','確認本次事件時序與觸發來源，再 ACK'],
+  3:['模擬：通知 RT、Duty resident、Primary nurse','核對 ETT 與 Vent 兩筆證據，確認處理後 ACK']
+};
+const REASONS = {
+  hand_to_face_proxy:'手腕姿態代理維持至少 1.5 秒',
+  agitation:'手腕 Y 軸角速度交替出現三個峰值',
+  ett_pull:'ETT 固定處壓力代理升高',
+  ett_displaced:'ETT 固定處壓力代理降低',
+  ett_displaced_unconfirmed:'ETT 壓力代理降低，待 Vent 佐證',
+  ett_normal:'ETT 壓力代理恢復', bed_exit:'床墊壓力代理下降，疑似離床動作',
+  bed_occupied:'床墊壓力代理恢復', vent_drop:'Vent 獨立訊號代理驟降',
+  vent_normal:'Vent 代理恢復', ett_vent:'疑似 UE：ETT 位移代理與 Vent 驟降在 15 秒內同時成立',
+  repeat_behavior:'120 秒內累積三次行為事件',
+  station:'護理站', bedside:'Wokwi 床邊按鍵', timeout:'60 秒到期',
+  mpu6050:'MPU6050 靜止姿態與陀螺儀零偏校正完成', i2c:'MPU6050 I²C 無連續讀值'
+};
+const extraRoles = tier => tier === 3 ? ['ICU VS','Leader nurse'] : ['Buddy nurse'];
+const describe = key => REASONS[key] || '床邊狀態變更';
+let connection = 'connecting', boot = 0, state = null, sensor = null;
+let lastFresh = 0, lastStateAt = 0, lastTeleAt = 0, lastOffline = '', pending = null;
+let log = [], seen = new Set(), alarmShown = '', escalationShown = '';
+let checked = {}, shownId = '', previousTier = 0;
+let lastStatus = 'waiting', lastTelemetryLog = 0;
+function append(type, detail, ms = '') {
+  log.push({time:hhmmss(), bed:'ICU01/B01', ms, type, detail});
+  if (log.length > 500) log.shift();
+  $('logList').innerHTML = log.slice(-40).reverse().map(l =>
+    '<div class="l-' + esc(l.type) + '">' + esc(l.time + ' ' + l.type + '　' + l.detail) + '</div>').join('');
+}
+function newBoot(id) {
+  boot = id;
+  state = sensor = null; lastStateAt = lastTeleAt = 0;
+  alarmShown = escalationShown = '';
+  seen = new Set();
+  pending = null;
+  lastOffline = '';
+  previousTier = 0;
+  resolvePhones(false);
+}
+function reportOffline(detail, key) {
+  if (lastOffline === key) return;
+  lastOffline = key;
+  append('OFFLINE',detail);
+  deliverAlert({tier:'TECH',reason:detail,to:['Primary nurse']});
+}
+function reportAlert(s, isEscalation) {
+  if (s.tier < 1 || s.tier > 3) return;
+  const key = s.boot + ':' + s.id;
+  if (isEscalation ? escalationShown === key : alarmShown === key) return;
+  if (isEscalation) escalationShown = key;
+  else alarmShown = key;
+  const reason = describe(s.reason || s.kind);
+  const to = isEscalation ? extraRoles(s.tier) : ROUTE[s.tier];
+  deliverAlert({tier:s.tier,reason,to,escalated:isEscalation});
+  void route(['edge','broker','engine','out'], {color:tierColor(s.tier),label:isEscalation ? '逾時升級' : 'Tier ' + s.tier,dur:210});
+}
+function ingest(topic, payload, qos, retained) {
+  if (!topic.startsWith(BASE) || topic === BASE + 'command') return;
+  let d;
+  try { d = JSON.parse(payload); } catch { return; }
+  if (!d || !Number.isInteger(d.boot) || d.boot <= 0) return;
+  const sub = topic.slice(BASE.length);
+  if (sub === 'status') {
+    if (typeof d.online !== 'boolean' || (!d.online && boot && d.boot !== boot)) return;
+    if (boot !== d.boot) newBoot(d.boot);
+    monitor('up',topic,payload,qos);
+    if (d.online) {
+      lastStatus = 'waiting';
+      if (!retained) append('ONLINE','ESP32 已連上 Broker');
+    } else {
+      lastStatus = 'offline';
+      reportOffline('ESP32 已斷線，收到 Broker Last Will', 'lwt:' + boot);
+    }
+    render(); return;
+  }
+  if (sub !== 'state' && sub !== 'telemetry' && sub !== 'alert' && sub !== 'event') return;
+  if (!Number.isFinite(d.ms)) return;
+  if (boot !== d.boot) {
+    if (boot) return;
+    newBoot(d.boot);
+  }
+  if (sub === 'state' && (!Number.isInteger(d.tier) || d.tier < 0 || d.tier > 3)) return;
+  if (!retained && (sub === 'telemetry' || sub === 'state')) {
+    const wasOffline = lastStatus !== 'online' || (lastFresh && Date.now() - lastFresh > 7500);
+    lastFresh = Date.now();
+    lastStatus = 'online';
+    lastOffline = '';
+    if (wasOffline) { resolvePhones(true); append('ONLINE','已收到 ESP32 即時資料'); }
+  }
+  if (lastStatus === 'offline' && sub !== 'state') return;
+  if (sub === 'telemetry') {
+    if (d.ms < lastTeleAt) return;
+    lastTeleAt = d.ms;
+    if (sensor && sensor.filtered < d.filtered) {
+      append('FILTERED','短暫手腕姿態已在 ESP32 過濾', d.ms);
+      edgeNote('姿態未滿 1.5 秒，未產生行為事件');
+    }
+    sensor = d;
+    if (Date.now() - lastTelemetryLog >= 2000) {
+      lastTelemetryLog = Date.now();
+      monitor('up',topic,'pitch ' + d.pitch + '° | gyro ' + d.gyro + '°/s | ADC ' +
+        [d.ettRaw,d.bedRaw,d.ventRaw].join('/'),qos);
+      void route(['sense','edge','broker','engine'], {color:'#5fb8e0',faint:true,dur:180});
+    }
+  } else if (sub === 'state') {
+    if (d.ms < lastStateAt) return;
+    lastStateAt = d.ms;
+    state = {...d, received: Date.now()};
+    if (pending && d.cmdAck === pending.id) {
+      append('COMMAND_OK', pending.label + ' 已由 ESP32 回覆', d.ms);
+      pending = null;
+    }
+    if (lastStatus === 'online' && d.tier > 0) {
+      reportAlert(d,false);
+      if (d.escalated) reportAlert(d,true);
+    }
+  } else {
+    if (!Number.isInteger(d.seq) || !Number.isInteger(d.id) || !Object.hasOwn(REASONS, d.kind)) return;
+    if (seen.has(d.seq)) return;
+    seen.add(d.seq);
+    if (seen.size > 1500) seen.delete(seen.values().next().value);
+    monitor('up',topic,payload,qos);
+    const category = ['ALERT','ESCALATE','EVENT','INFO','ACK','CARE_ON','CARE_OFF','CARE_END',
+      'SUPPRESSED','IMU_FAULT','IMU_READY'].includes(d.type) ? d.type : 'INFO';
+    let detail = describe(d.kind);
+    if (category === 'ACK') detail += '｜response time ' + (d.value / 1000).toFixed(2) + ' 秒';
+    if (category === 'SUPPRESSED') detail += '｜CARE 抑制';
+    if (category === 'ESCALATE') detail += '｜20 秒未 ACK → ' + extraRoles(d.tier).join('、');
+    if (category === 'ALERT' && ROUTE[d.tier]) detail += ' → ' + ROUTE[d.tier].join('、');
+    append(category === 'ALERT' ? 'ALERT_T' + Number(d.tier) : category, detail, d.ms);
+    if (d.type === 'ALERT' || d.type === 'ESCALATE') reportAlert(d,d.type === 'ESCALATE');
+    if (d.type === 'ACK') resolvePhones(false);
+    if (d.type === 'IMU_FAULT') deliverAlert({tier:'TECH',reason:detail,to:['Primary nurse']});
+    if (d.type === 'IMU_READY') resolvePhones(true);
+  }
+  render();
+}
+function onlineNow() {
+  return connection === 'ready' && lastStatus === 'online' && Date.now() - lastFresh <= 7500;
+}
+function sendCommand(action) {
+  if (!state || !onlineNow() || pending) return;
+  if (action === 'A' && !state.tier) return;
+  const id = (crypto.getRandomValues(new Uint32Array(1))[0] | 0) >>> 0 || 1;
+  const payload = [action, boot, action === 'A' ? state.id : +!state.care, id].join(':');
+  if (!mqtt.command(payload)) return;
+  pending = {id, at:Date.now(), label:action === 'A' ? 'ACK' : 'CARE'};
+  monitor('dn',BASE + 'command',payload,1);
+  void route(['out','engine','broker','edge'], {lane:'down',color:'#4da3ff',label:pending.label,dur:230});
+  render();
+}
+function render() {
+  const live = onlineNow(), now = Date.now();
+  const b = state, s = sensor;
+  const tag = connection !== 'ready' ? (connection === 'closed' ? 'Broker 斷線・重連中' : 'Broker 連線中')
+    : lastStatus === 'offline' ? 'ESP32 離線・LWT' : live ? 'ESP32 即時連線'
+    : lastStatus === 'online' ? 'ESP32 資料逾時' : 'Broker 已連線・等 ESP32';
+  $('linkStatus').textContent = tag;
+  $('linkStatus').dataset.live = live;
+  $('clock').textContent = hhmmss();
+  const tier = b?.tier || 0;
+  const care = b && Math.max(0, b.care - Math.max(0,now - b.received));
+  const age = b && b.age + Math.max(0,now - b.received);
+  const command = !live || !b ? 'OFF' : tier ? 'T' + tier : care ? 'CARE' : 'T0';
+  if (command !== cmdState) setCmd(command);
+  const col = !live ? '#a8b1b8' : tier ? tierColor(tier) : care ? '#4da3ff' : '#2ee59d';
+  $('tierPill').textContent = !live ? (tier ? '上次：' + TIERNAME[tier] : tag) : tier ? TIERNAME[tier] : care ? 'Care mode' : '監測中';
+  $('tierPill').style.background = col;
+  $('bedCard').style.borderLeftColor = col;
+  $('bedCard').classList.toggle('t3', tier === 3 && live);
+  $('reason').textContent = tier ? describe(b.reason) : (care ? '護理處置中，暫停行為警示；Tier 3 保持運作' : '—');
+  $('wait').textContent = live && tier ? '已等待 ' + Math.floor(age / 1000) + ' 秒' : '';
+  $('toList').textContent = '通知對象：' + (tier ? ROUTE[tier].concat(b.escalated ? extraRoles(tier) : []).join('、') : '—');
+  $('careBanner').style.display = live && care ? 'block' : 'none';
+  $('careBanner').textContent = 'CARE MODE　剩 ' + Math.ceil((care || 0) / 1000) + ' 秒';
+  const active = live && b && !pending;
+  $('stAck').disabled = !active || !tier;
+  $('stCare').disabled = !active;
+  $('stAck').textContent = pending?.label === 'ACK' ? '等待床邊回覆…' : 'ACK（已到床邊）';
+  $('stCare').textContent = pending?.label === 'CARE' ? '等待床邊回覆…' : care ? '結束 CARE' : '啟動 CARE';
+  if (tier === 0 && previousTier) resolvePhones(false);
+  previousTier = tier;
+  const checklistId = boot + ':' + (b?.id || 0) + ':' + tier;
+  if (shownId !== checklistId) {
+    shownId = checklistId;
+    checked = {};
+    $('checklist').innerHTML = (CHECK[tier] || []).map((c,i) => '<li data-i="' + i + '">' + esc(c) + '</li>').join('');
+  }
+  const pills = s ? ['ETT ' + s.ett + ' · ' + s.ettRaw, '床墊 ' + s.bedRaw, 'Vent ADC ' + s.ventRaw,
+    'IMU ' + (!s.imu ? 'I²C 離線' : s.wrist + ' · ' + s.pitch + '°/ ' + s.roll + '°'),
+    'Gyro ' + s.gyro + '°/s', '120 秒事件 ' + (b?.n || 0) + '/3'] : ['等待感測資料'];
+  if (b?.response >= 0) pills.push('上次 ACK ' + (b.response / 1000).toFixed(1) + ' 秒');
+  $('sensRow').innerHTML = pills.map(x => '<span class="pill">' + esc(x) + '</span>').join('');
+  [['k1',b?.t1],['k2',b?.t2],['k3',b?.t3],['kE',s?.filtered],['kS',b?.suppressed],['kX',b?.escalations]]
+    .forEach(([id,value]) => { $(id).textContent = value ?? '—'; });
+  $('kR').textContent = b?.avg >= 0 ? (b.avg / 1000).toFixed(1) + ' 秒' : '—';
+  offline.L = !live || !s?.imu;
+  offline.R = true;
+  setPose('L', live && (s?.wrist === 'candidate' || s?.wrist === 'held') ? 'face' : 'rest');
+  agitating = live && s?.gyro >= 115;
+  tubeShake = live && s?.ett === 'pull';
+  extubated = live && s?.ett === 'displaced';
+  setHolder(live ? (s?.ett || 'normal') : 'normal');
+  $('ettTag').textContent = 'ETT 疑似位移';
+  $('patient').style.transform = live && s?.bed === 'exit_attempt' ? 'translate(20px, -10px)' : 'none';
+  $('pad').setAttribute('fill-opacity', live && s?.bed === 'exit_attempt' ? '0.3' : '1');
+  const ring = $('ringL');
+  ring.setAttribute('opacity',live && s?.wrist === 'candidate' ? '1' : '0');
+  ring.setAttribute('stroke-dashoffset', String(94.2 * (1 - Math.min(1,(s?.hold || 0) / 1500))));
+  ventDrop = live && s?.ventDrop;
+  $('vVte').textContent = live && s ? s.vte : '—';
+  $('vEt').textContent = live && s ? s.etco2 : '—';
+  $('vVte').style.color = ventDrop ? '#ff4757' : '#2ee59d';
+  $('vEt').style.color = ventDrop ? '#ff4757' : '#ffd23f';
+  const al = $('ventAlarm');
+  al.textContent = !live || !s ? '等待資料' : ventDrop ? 'VENT DROP' : 'NORMAL';
+  al.style.background = !live || !s ? '#374653' : ventDrop ? '#5a1620' : '#0f4a33';
+}
+function bind(id, fn) { $(id).addEventListener('click',fn); }
+bind('stAck',() => sendCommand('A')); bind('stCare',() => sendCommand('C'));
+bind('soundBtn',() => {
+  soundOn = !soundOn;
+  $('soundBtn').textContent = '音效：' + (soundOn ? '開' : '關');
+  if (soundOn) beep(1);
+});
+bind('fsBtn',() => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {}));
+$('checklist').addEventListener('click', e => {
+  const li = e.target.closest('li');
+  if (!li) return;
+  const i = li.dataset.i;
+  checked[i] = !checked[i];
+  li.classList.toggle('done', checked[i]);
+});
+bind('exportBtn',() => {
+  const cell = v => '"' + String(v).replace(/"/g,'""') + '"';
+  const csv = '\ufefftime_taipei,bed,esp_uptime_ms,type,detail\r\n' +
+    log.map(l => [l.time,l.bed,l.ms,l.type,l.detail].map(cell).join(',')).join('\r\n');
+  const url = URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'ICU_UE_RCA.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url),1000);
+});
+const STEPS = [
+  ['校正與上線','啟動 Wokwi。保持 MPU6050 的 X/Y=0、Z=1 g，等待序列埠顯示 IMU_READY；此處將出現即時遙測。'],
+  ['手腕姿態代理','MPU6050 維持 X≈−0.85 g、Y=0、Z≈0.50 g；保持至少 1.5 秒。短暫進出角度區間只加計 Edge 過濾。'],
+  ['Tier 2 與升級','120 秒內重複操作三次。姿態先回中立才能重觸發；也可透過 ETT 高壓、床墊低壓或 Y 軸陀螺儀 +150／−150／+150 產生事件。'],
+  ['CARE 中驗證 Tier 3','在護理站按 CARE；將 ETT 推低，15 秒內另將 Vent 推低，預期紅燈。恢復輸入後按 ACK。'],
+  ['斷線與 RCA','停止 Wokwi，等待 LWT；事件可從右方匯出 CSV。']
+];
+let step = -1;
+bind('nextBtn',() => {
+  step = (step + 1) % STEPS.length;
+  const [title,detail] = STEPS[step];
+  $('stepTitle').textContent = title;
+  $('stepText').textContent = detail;
+  $('stepNo').textContent = (step + 1) + ' / ' + STEPS.length;
+  $('nextBtn').textContent = step + 1 === STEPS.length ? '重新導覽' : '下一步 ▶';
+});
+const mqtt = new DemoMqtt(ENDPOINT,BASE,s => {
+  connection = s;
+  if (s === 'closed') pending = null;
+  render();
+},ingest);
+setInterval(() => {
+  if (connection === 'ready' && lastStatus === 'online' && Date.now() - lastFresh > 7500) {
+    if (lastOffline !== 'timeout:' + boot) append('STALE','超過 7.5 秒未收到即時資料，等待 LWT 或復線');
+    lastOffline = 'timeout:' + boot;
+  }
+  if (pending && Date.now() - pending.at > 12000) {
+    append('COMMAND_TIMEOUT',pending.label + ' 尚未收到 ESP32 回覆');
+    pending = null;
+  }
+  render();
+},300);
+
+
+</script>
+</body>
+</html>
